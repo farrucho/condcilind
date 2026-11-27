@@ -20,7 +20,6 @@ Cuidados com o hardware
   (uma tecla perdida faria o comando seguinte chegar como 'xcfg ...' e ser recusado).
 """
 
-import glob
 import re
 import time
 from datetime import datetime
@@ -125,9 +124,6 @@ def _candidate_ports(config):
             pass
         restrict = sp.get("ports_restrict", [])
         ports += [restrict] if isinstance(restrict, str) else list(restrict)
-    for p in sorted(glob.glob("/dev/ttyUSB*")) + sorted(glob.glob("/dev/ttyACM*")):
-        if p not in ports:
-            ports.append(p)
     return ports, baud
 
 
@@ -148,6 +144,10 @@ def do_init(config, debug_mode="on"):
     global serial_port, dbuging
     dbuging = str(debug_mode).lower()
     ports, baud = _candidate_ports(config)
+    if not ports:
+        log("INIT-ERROR", "serial_port.ports_restrict is empty or missing in the apparatus configuration: "
+                          "no port to look at (the proxy only uses the ports listed there)")
+        return False
     log("INIT", f"Looking for the capacitor board ('{exp.HARDWARE_BANNER}') on {ports} at {baud} baud, 8N1 "
                 f"(listening only, nothing is sent to ports that are not identified)")
     for port in ports:
