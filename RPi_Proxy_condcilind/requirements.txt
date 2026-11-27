@@ -1,0 +1,4 @@
+# The capacitor proxy only needs these (main.py + pic_interface). The mag3d2w list (Adafruit, pigpio, numpy...) is not needed.
+pyserial==3.5
+requests>=2.21
+urllib3
