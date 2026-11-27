@@ -1,0 +1,14 @@
+# local tests (not versioned)
+tests/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# proxy: real configuration (secrets) and logs
+server_info.ini
+video-stream.ini
+logs/
+*.log
+nohup.out*
