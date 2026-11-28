@@ -4,27 +4,27 @@ Condensador cilindrico (e-lab, dsPIC "ELAB_CC_STAMP_V02")  -  detalhes especific
 Liga a configuracao que o FREE envia (JSON) ao comando que o firmware do dsPIC entende, e as linhas que
 o dsPIC devolve pela porta serie as amostras (dicionarios) que o FREE guarda e a pagina desenha.
 
-O que o firmware faz (condensador_exp.c) e a sua linha de comandos
---------------------------------------------------------------------
-    cfg <calibrate> <start> <end> <points> <measures>\\r         (separados por ESPACOS, nao por tabs)
-        calibrate  0 ou 1   (1 = o motor vai primeiro ao fim de curso, posicao 0)
-        start, end 0..670   posicao do motor (passos)
-        points     1..670   numero de pontos
-        measures   1..60    periodos do oscilador medidos em cada ponto (aqui: 1..20, ver MAX_MEASURES)
-    O firmware NAO tem comando de paragem e nao envia nenhuma linha de fim: quando acaba volta a repetir,
-    de segundo a segundo, o banner  "ELAB_CC_STAMP_V02" / "CONFIG_START_NOT_DONE".
+O que o firmware instalado faz (confirmado com a propria placa: "?" no minicom devolve a sintaxe)
+--------------------------------------------------------------------------------------------
+    cfg <start> <end> <points>\r            (separados por ESPACOS, nao por tabs)
+        start, end  0..670   posicao do motor (passos)
+        points      1..670   numero de pontos
+    NAO ha calibrate nem measures (o fonte de 2008 da pasta tinha 5 argumentos: a placa nao e essa versao).
+    Nao ha comando de paragem nem linha de fim: quando acaba volta a repetir, de segundo a segundo,
+    o banner  "ELAB_CC_STAMP_V02" / "CONFIG_START_NOT_DONE".
 
 Linhas que o dsPIC envia durante uma corrida (campos separados por TAB)
 ------------------------------------------------------------------------
     CONFIG_START_ACCEPTED / STARTED                      confirmacao do comando
-    C  PARAMETROS  <clock> <calibrate> <start> <end> [<points> <measures>]
-                                                         <clock> em unidades de 100 Hz (2303 = 230,3 kHz)
+    C  PARAMETROS  <clock> <start> <end> <points>        <clock> em unidades de 100 Hz (2303 = 230,3 kHz)
     C  <contagem>  <posicao>                             uma linha por ponto
     ELAB_CC_STAMP_V02 / CONFIG_START_NOT_DONE            (repetido) a corrida acabou
 
 SUPOSICOES A CONFIRMAR (estao todas aqui, num so sitio):
-  * COLUMN_ORDER: a placa que foi testada envia "C <contagem> <posicao>" (como o programa Java antigo lia), mas o
-    fonte da pasta imprime "C <posicao> <contagem>". Mudar COLUMN_ORDER se a placa usada for a outra.
+  * COLUMN_ORDER: a placa envia "C <contagem> <posicao>" (como o programa Java antigo lia); o fonte da pasta
+    imprime ao contrario, mas esse nao e o firmware instalado.
+  * MEASURES_ASSUMED: a placa nao recebe o numero de medicoes (nem o imprime em PARAMETROS), por isso o factor
+    da frequencia e uma suposicao (a contagem ~34000 nao muda com o pedido).
   * EDGES_PER_CAPTURE = 16: o fonte (capture.c, ICM=5) captura de 16 em 16 flancos; o Java antigo ignorava o fator 16.
     Confirmar com um condensador de capacidade conhecida.
   * capacitance: sem as constantes do circuito do oscilador nao ha capacidade em pF. Para um oscilador RC
@@ -38,10 +38,9 @@ HARDWARE_BANNER = "ELAB_CC_STAMP"               # o que a placa repete de segund
 DEFAULT_BAUD = 115200                           # U2BRG = 0 com FCY = 1843 kHz  ->  8N1
 
 # --- limites do firmware / do protocolo ------------------------------------------------------------------
-CALIBRATE = 1                                   # sempre: o motor vai ao fim de curso antes de cada varrimento (nao e configuravel)
 POS_MAX = 670                                   # o Java antigo limitava a 670 (POSITION_MAX do firmware e 1300)
 MAX_POINTS = 670
-MIN_MEASURES, MAX_MEASURES = 1, 20              # o firmware aceita ate 60, o Java antigo limitava a 20 (contador de 16 bits)
+MEASURES_ASSUMED = 10                           # medicoes por ponto assumidas no calculo da frequencia (ver cabecalho)
 
 # --- constantes de calibracao (ver o cabecalho) -----------------------------------------------------------
 CLOCK_KHZ_DEFAULT = 230.3                       # FCY/8: relogio do timer 3 (a placa diz 2303 = 230,3 kHz)
@@ -91,17 +90,14 @@ def build_command(cfg):
     """cfg: configuracao da execucao (dict).  Devolve (comando_em_bytes, plano).  Levanta ConfigError."""
     if not isinstance(cfg, dict):
         raise ConfigError("the execution has no configuration")
-    calibrate = CALIBRATE
     start = _int_param(cfg, "pos_init", 0, POS_MAX)
     end = _int_param(cfg, "pos_final", 0, POS_MAX)
     points = _int_param(cfg, "n_points", 1, MAX_POINTS)
-    measures = _int_param(cfg, "n_measures", MIN_MEASURES, MAX_MEASURES)
     if start == end:
         raise ConfigError("the start and final positions must be different")
     interval, expected = plan_scan(start, end, points)
-    plan = {"calibrate": calibrate, "start": start, "end": end, "points": points, "measures": measures,
-            "interval": interval, "expected_points": expected}
-    return f"cfg {calibrate} {start} {end} {points} {measures}\r".encode("ascii"), plan
+    plan = {"start": start, "end": end, "points": points, "interval": interval, "expected_points": expected}
+    return f"cfg {start} {end} {points}\r".encode("ascii"), plan
 
 
 def msg_to_config_experiment(config_json):

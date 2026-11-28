@@ -44,7 +44,7 @@ READ_SLICE = 0.05
 _state = "idle"                  # idle -> configured -> started -> running -> done | error
 _plan = {}
 _clock_khz = exp.CLOCK_KHZ_DEFAULT
-_measures = 10
+_measures = exp.MEASURES_ASSUMED
 _n_samples = 0
 _t_start = 0.0
 _last_rx = 0.0
@@ -221,7 +221,7 @@ def do_config(myjson):
             if "EXPECTING" in line:
                 return f"the board rejected the command ({line})", False
             if "STARTED" in line or "CONFIG_START_ACCEPTED" in line:
-                _plan, _clock_khz, _measures = plan, exp.CLOCK_KHZ_DEFAULT, plan["measures"]
+                _plan, _clock_khz, _measures = plan, exp.CLOCK_KHZ_DEFAULT, exp.MEASURES_ASSUMED
                 _n_samples, _warned_extra, _state = 0, False, "configured"
                 log("CONFIG-SUCCESS", f"board accepted: {cmd.decode().strip()}  "
                                       f"(expected {plan['expected_points']} points, interval {plan['interval']})")
@@ -308,9 +308,9 @@ def receive_data_from_exp():
         if rest and rest[0] == "PARAMETROS":
             try:
                 _clock_khz = int(rest[1]) * 0.1               # unidades de 100 Hz
-                if len(rest) > 6 and int(rest[6]) != _measures:
-                    log("DATA-WARN", f"the board reports {rest[6]} measures, the request had {_measures}; using the board's")
-                    _measures = int(rest[6])
+                asked = [str(_plan.get("start")), str(_plan.get("end")), str(_plan.get("points"))]
+                if len(rest) >= 5 and rest[2:5] != asked:
+                    log("DATA-WARN", f"the board reports start/end/points {rest[2:5]}, the request was {asked}")
             except (IndexError, ValueError):
                 pass
             log("DATA", f"board parameters: clock {_clock_khz:.1f} kHz, line '{line}'")

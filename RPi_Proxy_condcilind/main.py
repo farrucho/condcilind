@@ -155,7 +155,7 @@ class ComunicatedWithFREEServer:
         except requests.exceptions.TooManyRedirects: 
             print("Too many redirects.")
             log.ReportLog(-1,"Too many redirects.")
-        except requests.JSONDecodeError:
+        except ValueError:                     # JSONDecodeError (requests.JSONDecodeError only exists from requests 2.27)
             print("Couldn t decode the text into json")
             log.ReportLog(-1,"Couldn t decode the text into json")
         except requests.exceptions.RequestException as e:
