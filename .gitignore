@@ -12,3 +12,5 @@ video-stream.ini
 logs/
 *.log
 nohup.out*
+
+.proxy.pid
