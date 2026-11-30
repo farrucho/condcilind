@@ -125,14 +125,13 @@ def parse_data_tokens(tokens):
 
 def data_to_json(counts, position, when):
     """a amostra que o FREE guarda (valores em texto, como na mag3d): data e hora (ISO 8601 com fuso) a que a linha
-    chegou ao proxy, a posicao em passos, a distancia em mm (= passos / 2,9385965) e a capacidade em pF
+    chegou ao proxy, a posicao em mm (= passos / 2,9385965, 2 casas) e a capacidade em pF
     (= valor da placa / 1000).
     None se o valor da placa nao e valido."""
     if counts <= 0:
         return None
     return {
         "datetime": when.astimezone().isoformat(timespec="milliseconds"),
-        "position": str(position),
-        "distance": f"{position / STEPS_PER_MM:.2f}",
+        "position": f"{position / STEPS_PER_MM:.2f}",
         "capacitance": f"{counts / COUNTS_PER_PF:.3f}",
     }
