@@ -14,3 +14,6 @@ logs/
 nohup.out*
 
 .proxy.pid
+
+condensadorcilindricoHardwareServer_26-06-2020/
+HardwareInfo.xml
