@@ -19,12 +19,13 @@ Linhas que o dsPIC envia durante uma corrida (campos separados por TAB)
 ------------------------------------------------------------------------
     CONFIG_START_ACCEPTED / STARTED                      confirmacao do comando
     C  PARAMETROS  <2303> <start> <end> <points>         o 2303 e sempre o mesmo (nao se usa em contas)
-    C  <contagem>  <posicao>                             uma linha por ponto
+    C  <valor>     <posicao>                             uma linha por ponto (valor = capacidade em 0,001 pF)
     ELAB_CC_STAMP_V02 / CONFIG_START_NOT_DONE            (repetido) a corrida acabou
 
-Nada e calculado: a pagina mostra o que a placa envia (posicao e contagem). Qualquer grandeza derivada (frequencia,
-capacidade, mm) so se acrescenta quando estiver calibrada.
-  * COLUMN_ORDER: a placa envia "C <contagem> <posicao>" (confirmado nas capturas).
+O que se envia ao FREE: data/hora de chegada, posicao (em passos) e a CAPACIDADE em pF = valor / 1000.
+A conversao e a do driver oficial do e-lab (condensadorcilindricoDriver.jar, StampCCProcessor:
+CAPACITY = tokens[0] / 1000) e a escala em pF foi dada como certa pelo utilizador. A posicao fica em passos.
+  * COLUMN_ORDER: a placa envia "C <valor> <posicao>" (confirmado nas capturas).
 """
 
 # --- identificacao da placa -------------------------------------------------------------------------------
@@ -37,6 +38,7 @@ POS_MAX = 670                                   # o Java antigo limitava a 670 (
 MAX_POINTS = 670
 
 
+COUNTS_PER_PF = 1000                            # o valor que a placa envia esta em 0,001 pF (driver do e-lab)
 COLUMN_ORDER = ("counts", "position")           # ordem dos dois valores a seguir ao "C" numa linha de dados
 
 
@@ -98,12 +100,13 @@ def parse_data_tokens(tokens):
 
 
 def data_to_json(counts, position, when):
-    """a amostra que o FREE guarda (valores em texto, como na mag3d): so o que a placa envia mais a data e hora
-    (ISO 8601 com fuso) a que a linha chegou ao proxy. None se a contagem nao e valida."""
+    """a amostra que o FREE guarda (valores em texto, como na mag3d): data e hora (ISO 8601 com fuso) a que a linha
+    chegou ao proxy, a posicao em passos e a capacidade em pF (= valor da placa / 1000).
+    None se o valor da placa nao e valido."""
     if counts <= 0:
         return None
     return {
         "datetime": when.astimezone().isoformat(timespec="milliseconds"),
         "position": str(position),
-        "counts": str(counts),
+        "capacitance": f"{counts / COUNTS_PER_PF:.3f}",
     }
