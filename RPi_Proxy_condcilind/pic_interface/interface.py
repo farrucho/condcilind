@@ -35,7 +35,7 @@ dbuging = "on"
 PROBE_SECONDS = 4.0              # escuta de cada porta ao procurar a placa (o banner vem de 1 em 1 s)
 ACK_TIMEOUT = 5.0                # espera pela confirmacao do comando (CONFIG_START_ACCEPTED / STARTED)
 BOARD_IDLE_TIMEOUT = 180.0       # espera que uma corrida anterior acabe antes de configurar
-FIRST_SAMPLE_TIMEOUT = 240.0     # calibrar (ate ~13 s) + ir ao inicio (ate ~7 s) + 1.o ponto
+FIRST_SAMPLE_TIMEOUT = 240.0     # origem (ate ~13 s, feita pela placa antes de cada corrida) + ir ao inicio (ate ~7 s) + 1.o ponto
 SAMPLE_IDLE_TIMEOUT = 90.0       # entre pontos (anda ate 670 passos a ~10 ms cada + medida)
 MAX_RUN_SECONDS = 3600.0
 READ_SLICE = 0.05
@@ -43,8 +43,6 @@ READ_SLICE = 0.05
 # --- estado da corrida -------------------------------------------------------------------------------------
 _state = "idle"                  # idle -> configured -> started -> running -> done | error
 _plan = {}
-_clock_khz = exp.CLOCK_KHZ_DEFAULT
-_measures = exp.MEASURES_ASSUMED
 _n_samples = 0
 _t_start = 0.0
 _last_rx = 0.0
@@ -196,7 +194,7 @@ def _wait_board_idle():
 
 def do_config(myjson):
     """Valida a configuracao e envia  cfg ... .  Devolve (comando, True) ou (razao, False)."""
-    global _state, _plan, _clock_khz, _measures, _n_samples, _warned_extra
+    global _state, _plan, _n_samples, _warned_extra
     _state = "idle"
     if serial_port is None or not serial_port.is_open:
         return "the serial port is not open", False
@@ -221,10 +219,10 @@ def do_config(myjson):
             if "EXPECTING" in line:
                 return f"the board rejected the command ({line})", False
             if "STARTED" in line or "CONFIG_START_ACCEPTED" in line:
-                _plan, _clock_khz, _measures = plan, exp.CLOCK_KHZ_DEFAULT, exp.MEASURES_ASSUMED
+                _plan = plan
                 _n_samples, _warned_extra, _state = 0, False, "configured"
                 log("CONFIG-SUCCESS", f"board accepted: {cmd.decode().strip()}  "
-                                      f"(expected {plan['expected_points']} points, interval {plan['interval']})")
+                                      f"(expected {plan['expected_points']} points)")
                 return cmd.decode("ascii").strip(), True
         return f"no confirmation from the board within {ACK_TIMEOUT:.0f} s", False
     except Exception as error:                              # noqa: BLE001
@@ -263,7 +261,7 @@ def _fail(message):
 
 def receive_data_from_exp():
     """DATA_START, depois uma amostra de cada vez, por fim DATA_END. Nunca devolve None."""
-    global _state, _n_samples, _t_start, _last_rx, _clock_khz, _measures, _warned_extra
+    global _state, _n_samples, _t_start, _last_rx, _warned_extra
     if _state == "started":
         _state, _n_samples, _t_start, _last_rx = "running", 0, time.time(), time.time()
         return "DATA_START"
@@ -307,13 +305,12 @@ def receive_data_from_exp():
         rest = tokens[1:]
         if rest and rest[0] == "PARAMETROS":
             try:
-                _clock_khz = int(rest[1]) * 0.1               # unidades de 100 Hz
                 asked = [str(_plan.get("start")), str(_plan.get("end")), str(_plan.get("points"))]
                 if len(rest) >= 5 and rest[2:5] != asked:
                     log("DATA-WARN", f"the board reports start/end/points {rest[2:5]}, the request was {asked}")
             except (IndexError, ValueError):
                 pass
-            log("DATA", f"board parameters: clock {_clock_khz:.1f} kHz, line '{line}'")
+            log("DATA", f"board parameters: '{line}'")
             continue
 
         parsed = exp.parse_data_tokens(rest)
@@ -321,7 +318,7 @@ def receive_data_from_exp():
             _debug("DATA-IGNORE", f"unreadable data line: '{line}'")
             continue
         counts, position = parsed
-        sample = exp.data_to_json(counts, position, _measures, _clock_khz, time.time() - _t_start)
+        sample = exp.data_to_json(counts, position, datetime.now())
         if sample is None:
             log("DATA-WARN", f"ignoring a point with counts={counts}")
             continue
