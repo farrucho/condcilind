@@ -222,7 +222,7 @@ def do_config(myjson):
                 _plan = plan
                 _n_samples, _warned_extra, _state = 0, False, "configured"
                 log("CONFIG-SUCCESS", f"board accepted: {cmd.decode().strip()}  "
-                                      f"(expected {plan['expected_points']} points)")
+                                      f"(from {plan['start_mm']:g} to {plan['end_mm']:g} mm, expected {plan['expected_points']} points)")
                 return cmd.decode("ascii").strip(), True
         return f"no confirmation from the board within {ACK_TIMEOUT:.0f} s", False
     except Exception as error:                              # noqa: BLE001
